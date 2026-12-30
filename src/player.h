@@ -1,20 +1,26 @@
 #pragma once
 #include "scene.h"
-#include "clips.h"
-#include <AnimatedGIF.h>
+#include <media.h>
+struct plm_video_t;
 
 namespace sea {
-// Playback of independent, background-disposal GIF frames. Source files
-// are never rewritten. The viewport uses one fixed scale for a whole clip.
 class Player {
-  AnimatedGIF decoder;
-  uint16_t *pixels;
-  int scale, left, top;
-  static void row(GIFDRAW *line);
+  plm_video_t *video = nullptr;
 
 public:
-  int id = -1, shown = 0;
-  bool open(int index, uint8_t *data);
-  int next(uint16_t *frame);
+  void close();
+  bool open(const uint8_t *data, unsigned bytes);
+  bool next(uint16_t *frame, bool mirrored);
+};
+
+class Schedule {
+public:
+  Mood state = Idle;
+  unsigned index = Idle;
+  bool mirror = false;
+  int manual = -1;
+  bool update(Mood next);
+  void tap();
+  void ended();
 };
 } // namespace sea

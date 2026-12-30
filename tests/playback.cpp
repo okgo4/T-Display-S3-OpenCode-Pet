@@ -1,14 +1,10 @@
 #include "../src/player.h"
-#include <cstdio>
 #include <cassert>
+#include <cstdio>
+#include <vector>
 #include <set>
-#include <algorithm>
-static sea::Player player;
-static uint16_t frame[sea::panelPixels];
-static unsigned char data[900000];
 
-int main(int argc, char **argv) {
-  assert(argc == fallbackCount + 1);
+int main() {
   // Guard the shared half-screen buffer for every caption and connection.
   uint16_t guarded[sea::panelPixels + 2] = {};
   for (int mood = 0; mood < sea::MoodCount; ++mood) {
@@ -19,33 +15,56 @@ int main(int argc, char **argv) {
     }
   }
   int total = 0;
-  for (int id = 0; id < argc - 1; id++) {
-    FILE *f = fopen(argv[id + 1], "rb");
-    assert(f && fread(data, 1, sizeof(data), f) == clips[id].size);
-    fclose(f);
-    assert(player.open(id, data));
-    int ms = 0;
-    std::set<unsigned> values;
-    for (int j = 0; j < clips[id].frames; j++) {
-      std::fill_n(frame, sea::panelPixels, 0x10c6);
-      int delay = player.next(frame);
-      if (delay <= 0) {
-        fprintf(stderr, "bad frame %d at id=%d\n", j, id);
+  sea::Player player;
+  auto f = fopen(".pio/media.bin", "rb");
+  assert(f);
+  for (auto &clip : media::clips) {
+    std::vector<uint8_t> bytes(clip.size);
+    fseek(f, clip.offset, SEEK_SET);
+    assert(fread(bytes.data(), 1, clip.size, f) == clip.size);
+    assert(player.open(bytes.data(), clip.size));
+    std::set<unsigned> checks;
+    for (unsigned i = 0; i < clip.frames; i++) {
+      auto frame = guarded + 1;
+      if (!player.next(frame, false)) {
+        fprintf(stderr, "clip %ld, frame %u of %u\n", &clip - media::clips, i, clip.frames);
         return 1;
       }
-      ms += delay;
-      unsigned digest = 0;
-      for (int k = 0; k < sea::panelPixels; k++)
-        if (frame[k] != 0x10c6) {
-          digest = digest * 33 + frame[k] + k;
-        }
-      values.insert(digest);
-      total++;
+      unsigned check = 0;
+      for (int j = 0; j < sea::panelPixels; j++)
+        check = check * 33 + frame[j];
+      assert(!guarded[0] && !guarded[sea::panelPixels + 1]);
+      checks.insert(check);
+      ++total;
     }
-    if (values.size() < 2 || ms != clips[id].ms) {
-      fprintf(stderr, "clip %d: variants=%d, ms=%d\n", id, (int)values.size(), ms);
-      return 2;
-    }
+    assert(checks.size() > 1);
+    player.close();
   }
-  printf("%d clips, %d frames decoded and timed successfully\n", argc - 1, total);
+  fclose(f);
+  sea::Schedule s;
+  std::set<unsigned> idle, taps;
+  for (int i = 0; i < 20000; i++) {
+    s.ended();
+    idle.insert(s.index);
+  }
+  assert(idle.size() == 66);
+  for (int i = 0; i < 100; i++) {
+    s.tap();
+    taps.insert(s.index);
+    s.ended();
+    assert(s.index == sea::Idle);
+  }
+  assert(taps.size() == 5);
+  assert(s.update(sea::Working));
+  assert(!s.update(sea::Working));
+  assert(s.update(sea::Approval));
+  s.ended();
+  assert(s.index == sea::Approval);
+  assert(s.update(sea::Done));
+  assert(!s.update(sea::Idle));
+  assert(s.index == sea::Done);
+  s.ended();
+  assert(s.index == sea::Idle);
+  printf("%u clips, %d frames, %zu idle actions, %zu taps passed\n", media::count, total,
+         idle.size(), taps.size());
 }

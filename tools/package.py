@@ -6,21 +6,23 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from zipfile import ZIP_DEFLATED, ZipFile
 
-ROOT = Path(__file__).resolve().parents[1]
+from media_layout import MEDIA, ROOT, check_media, check_pair
+
 BUILD = ROOT / ".pio/build/tdisplay-s3/firmware.bin"
 COMMON = """
-LICENSE README.md docs/GUIDE.md docs/OFL.txt docs/LICENSE-AnimatedGIF.txt
-host/bridge.py host/transport.py host/library.py host/lilygo-whale.js
-host/package.json host/start-windows.cmd host/requirements.txt
-assets/catalog.json assets/ATTRIBUTION.md assets/LICENSE-dsh-pet.txt
+LICENSE host/README.md
+host/lilygo-whale.js
 """.split()
 SOURCE = """
-.gitignore .gitattributes .clang-format ruff.toml platformio.ini
+README.md host/package.json docs/GUIDE.md docs/OFL.txt docs/LICENSE-pl_mpeg.txt
+.gitignore .gitattributes .clang-format ruff.toml platformio.ini partitions.csv
 src/main.cpp src/player.cpp src/player.h src/scene.cpp src/scene.h
-src/clips.h src/labels.h src/media.S
-tools/catalog.py tools/glyphs.py tools/package.py
-tests/check_video.py tests/playback.cpp tests/playback.sh
-tests/plugin.test.mjs tests/test_bridge.py tests/test_library.py
+src/labels.h src/vendor/pl_mpeg.h
+assets/catalog.json assets/ATTRIBUTION.md assets/LICENSE-dsh-pet.txt
+tools/board.py tools/catalog.py tools/glyphs.py tools/package.py tools/pack_media.py
+tools/media_layout.py tools/platformio_media.py tools/requirements.txt
+tests/playback.cpp tests/playback.sh
+tests/plugin.test.mjs tests/test_board.py tests/test_library.py
 """.split()
 
 
@@ -35,22 +37,29 @@ def media():
 
 
 def package():
+    check_media()
     if not BUILD.is_file():
         raise SystemExit("Run 'pio run' before packaging.")
-    firmware = BUILD.read_bytes()
-    checksum = f"{sha256(firmware).hexdigest()}  whale-app.bin\n"
-    common = [*COMMON, *media()]
+    images = {
+        "whale-app.bin": BUILD.read_bytes(),
+        "media.bin": MEDIA.read_bytes(),
+    }
+    check_pair(images["whale-app.bin"], images["media.bin"])
+    checksum = "".join(f"{sha256(data).hexdigest()}  {name}\n" for name, data in images.items())
     with TemporaryDirectory(dir=ROOT) as tmp:
-        for name, extra in [("whale-pc.zip", []), ("whale-source.zip", SOURCE)]:
+        for name, extra in [("whale-pc.zip", []), ("whale-source.zip", [*SOURCE, *media()])]:
             output = Path(tmp) / name
             with ZipFile(output, "w", ZIP_DEFLATED) as archive:
-                for path in common + extra:
+                for path in COMMON + extra:
                     file = ROOT / path
                     if file.resolve() != file:
                         raise ValueError(f"Expected a regular project file: {path}")
-                    archive.write(file, path)
+                    archive.write(
+                        file, "README.md" if not extra and path == "host/README.md" else path
+                    )
                 if extra:
-                    archive.writestr("firmware/whale-app.bin", firmware)
+                    for filename, data in images.items():
+                        archive.writestr("firmware/" + filename, data)
                     archive.writestr("firmware/SHA256SUMS", checksum)
             with ZipFile(output) as archive:
                 if archive.testzip() is not None:
