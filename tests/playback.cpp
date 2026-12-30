@@ -16,12 +16,16 @@ int main() {
   }
   int total = 0;
   sea::Player player;
+  assert(!player.open(nullptr, 0));
+  assert(!player.next(guarded + 1, false));
   auto f = fopen(".pio/media.bin", "rb");
   assert(f);
   for (auto &clip : media::clips) {
     std::vector<uint8_t> bytes(clip.size);
+    std::vector<uint16_t> first;
     fseek(f, clip.offset, SEEK_SET);
     assert(fread(bytes.data(), 1, clip.size, f) == clip.size);
+    const auto original = bytes;
     assert(player.open(bytes.data(), clip.size));
     std::set<unsigned> checks;
     for (unsigned i = 0; i < clip.frames; i++) {
@@ -30,6 +34,8 @@ int main() {
         fprintf(stderr, "clip %ld, frame %u of %u\n", &clip - media::clips, i, clip.frames);
         return 1;
       }
+      if (i == 0)
+        first.assign(frame, frame + sea::panelPixels);
       unsigned check = 0;
       for (int j = 0; j < sea::panelPixels; j++)
         check = check * 33 + frame[j];
@@ -38,7 +44,19 @@ int main() {
       ++total;
     }
     assert(checks.size() > 1);
+    assert(!player.next(guarded + 1, false));
+    assert(bytes == original);
+    // Reopening must discard all temporal history, including when mirrored.
+    assert(player.open(bytes.data(), clip.size));
+    assert(player.next(guarded + 1, true));
+    const auto mirrored = guarded + 1;
+    for (int y = 0; y < sea::height; ++y) {
+      const int row = y * sea::panelWidth;
+      for (int x = 0; x < sea::panelWidth; ++x)
+        assert(first[row + x] == mirrored[row + sea::panelWidth - 1 - x]);
+    }
     player.close();
+    assert(!player.next(guarded + 1, false));
   }
   fclose(f);
   sea::Schedule s;

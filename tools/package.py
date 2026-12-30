@@ -14,16 +14,21 @@ LICENSE host/README.md
 host/lilygo-whale.js
 """.split()
 SOURCE = """
-README.md host/package.json docs/GUIDE.md docs/OFL.txt docs/LICENSE-pl_mpeg.txt
+README.md host/package.json docs/GUIDE.md docs/OFL.txt docs/LICENSE-h264bsd.md docs/Apache-2.0.txt
 .gitignore .gitattributes .clang-format ruff.toml platformio.ini partitions.csv
 src/main.cpp src/player.cpp src/player.h src/scene.cpp src/scene.h
-src/labels.h src/vendor/pl_mpeg.h
+src/labels.h
 assets/catalog.json assets/ATTRIBUTION.md assets/LICENSE-dsh-pet.txt
 tools/board.py tools/catalog.py tools/glyphs.py tools/package.py tools/pack_media.py
 tools/media_layout.py tools/platformio_media.py tools/requirements.txt
 tests/playback.cpp tests/playback.sh
 tests/plugin.test.mjs tests/test_board.py tests/test_library.py
 """.split()
+
+
+def decoder():
+    for source in sorted((ROOT / "src/vendor/h264bsd").glob("*.[ch]")):
+        yield source.relative_to(ROOT).as_posix()
 
 
 def media():
@@ -47,7 +52,10 @@ def package():
     check_pair(images["whale-app.bin"], images["media.bin"])
     checksum = "".join(f"{sha256(data).hexdigest()}  {name}\n" for name, data in images.items())
     with TemporaryDirectory(dir=ROOT) as tmp:
-        for name, extra in [("whale-pc.zip", []), ("whale-source.zip", [*SOURCE, *media()])]:
+        for name, extra in [
+            ("whale-pc.zip", []),
+            ("whale-source.zip", [*SOURCE, *decoder(), *media()]),
+        ]:
             output = Path(tmp) / name
             with ZipFile(output, "w", ZIP_DEFLATED) as archive:
                 for path in COMMON + extra:

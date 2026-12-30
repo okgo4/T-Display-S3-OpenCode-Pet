@@ -24,7 +24,7 @@ class LibraryTests(TestCase):
             clip = data[start : start + size]
             self.assertEqual(len(clip), size)
             self.assertEqual(zlib.crc32(clip), int(crc, 16))
-            self.assertEqual(clip.count(b"\x00\x00\x01\x00"), int(frames))
+            self.assertEqual(clip.count(b"\x00\x00\x00\x01\x09"), int(frames))
             self.assertLessEqual(abs(int(frames) - source["frames"]), 2)
             previous = (start + size + 3) & ~3
         self.assertEqual(previous, len(data))
@@ -45,6 +45,6 @@ class LibraryTests(TestCase):
         check_pair(firmware, data)
         with self.assertRaisesRegex(ValueError, "Firmware"):
             check_pair(b"unrelated build", data)
-        data[0] ^= 1
+        data[-8] ^= 1
         with self.assertRaisesRegex(ValueError, "Animation data"):
             check_pair(firmware, data)

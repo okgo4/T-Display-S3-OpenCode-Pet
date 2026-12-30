@@ -6,7 +6,7 @@ import zlib
 from concurrent.futures import ThreadPoolExecutor
 
 import imageio_ffmpeg
-from media_layout import HEADER, MEDIA, OUTPUT, ROOT, media_partition
+from media_layout import H264_AUD, HEADER, MEDIA, OUTPUT, ROOT, media_partition
 
 CONFIG = json.loads((ROOT / "assets/catalog.json").read_text(encoding="utf-8"))
 FILES = CONFIG["files"]
@@ -37,23 +37,22 @@ def viewport(index):
     dh = round(h * ratio / 2) * 2
     return (
         f"color=c=0x101831:s=160x170:r={FPS}[bg];"
-        f"[0:v]fps={FPS},crop={w}:{h}:{x}:{y},scale={dw}:{dh}:flags=lanczos,"
+        f"[0:v]fps={FPS},crop={w}:{h}:{x}:{y},scale={dw}:{dh}:flags=bicubic:param0=0:param1=0.55,"
         "setsar=1[fg];[bg][fg]overlay=x=(W-w)/2:y=H-h-2:shortest=1,"
-        "format=yuv420p,settb=1/24,setpts=N"
+        "format=yuv420p,hqdn3d=2.5:2.0:4.0:3.0"
     )
 
 
 def encode(index):
-    # MPEG-1 requires a standard frame rate. Store ticks at 24, present at 12 fps.
     clip = FILES[index]
     path = ROOT / "assets/webm" / (clip["name"] + ".webm")
-    # Lower quantizers preserve detail. Give priority to the seven status clips.
+    # Lower CRF values preserve detail. Give priority to the seven status clips.
     if clip["name"] in STATES:
-        quality = 3
+        quality = 16
     elif clip["automatic"] and clip["name"] in AUTO_ACTIONS:
-        quality = 7
+        quality = 23
     else:
-        quality = 8
+        quality = 27
     return subprocess.check_output(
         [
             FFMPEG,
@@ -74,25 +73,22 @@ def encode(index):
             "-threads",
             "1",
             "-c:v",
-            "mpeg1video",
-            "-r",
-            "24",
-            "-fps_mode",
-            "cfr",
-            "-mbd",
-            "rd",
-            "-trellis",
-            "2",
-            "-mpv_flags",
-            "+mv0",
-            "-q:v",
+            "libx264",
+            "-preset",
+            "veryslow",
+            "-tune",
+            "animation",
+            "-profile:v",
+            "baseline",
+            "-refs",
+            "3",
+            "-crf",
             str(quality),
-            "-g",
-            "120",
-            "-bf",
-            "0",
+            # Disable synthetic texture enhancement and mark every frame with an AUD.
+            "-x264-params",
+            "psy=0:aq-mode=2:aud=1:scenecut=0:keyint=180:force-cfr=1",
             "-f",
-            "mpeg1video",
+            "h264",
             "pipe:1",
         ]
     )
@@ -140,10 +136,10 @@ def main():
     ]
     output = bytearray()
     total = 0
-    with ThreadPoolExecutor(4) as pool:
+    with ThreadPoolExecutor(8) as pool:
         for i, data in enumerate(pool.map(encode, range(len(FILES)))):
-            frames = data.count(b"\0\0\1\0")
-            if abs(frames - FILES[i]["frames"]) > 2 or not data.startswith(b"\0\0\1\xb3"):
+            frames = data.count(H264_AUD)
+            if abs(frames - FILES[i]["frames"]) > 2 or not data.startswith(H264_AUD):
                 raise ValueError((i, frames, FILES[i]["frames"]))
             total += frames
             lines.append(f"  {{{len(output)}, {len(data)}, 0x{zlib.crc32(data):08x}, {frames}}},")

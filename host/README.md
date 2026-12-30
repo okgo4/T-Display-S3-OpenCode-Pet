@@ -13,7 +13,7 @@
 | Linux | `~/.config/opencode/plugins/` |
 | Windows | `%USERPROFILE%\.config\opencode\plugins\` |
 
-重启 OpenCode 并打开本地项目。看到 LINUX 或 WINDOWS 说明已连接。所有权限请求都在 OpenCode 内操作。关闭所有本地实例约 5.5 秒后，板子显示「等待 USB」并继续播放离线动画。此时仍可按 GPIO14 翻转显示或短按 BOOT 触发闲置互动。
+重启 OpenCode 并打开本地项目。看到 LINUX 或 WINDOWS 说明已连接。所有权限请求都在 OpenCode 内操作。关闭所有本地实例约 5.5 秒后，板子显示「Waiting for USB」并继续播放离线动画。此时仍可按 GPIO14 翻转显示或短按 BOOT 触发闲置互动。
 
 ## 连接排查
 

@@ -4,4 +4,4 @@
 *.bin binary
 src/labels.h linguist-generated=true
 assets/catalog.json linguist-generated=true
-src/vendor/pl_mpeg.h linguist-vendored=true
+src/vendor/** linguist-vendored=true

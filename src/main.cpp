@@ -5,6 +5,8 @@
 #include <esp_partition.h>
 #include "player.h"
 
+SET_LOOP_TASK_STACK_SIZE(16384);
+
 using namespace sea;
 static const char *const names[] = {"idle",     "thinking", "working", "result",
                                     "approval", "done",     "failed"};
@@ -17,8 +19,6 @@ static uint16_t frame[panelPixels];
 static Player player;
 static Schedule schedule;
 static const esp_partition_t *partition;
-static spi_flash_mmap_handle_t handle;
-static const void *mapping;
 static Link linkState = NoUSB;
 static uint32_t lastContact, lastKey, lastHello, nextFrameAt;
 static bool flipped, pressed, tapped, panelDirty = true, opened;
@@ -62,21 +62,19 @@ static void restart() {
 }
 
 static bool openClip() {
-  player.close();
-  if (mapping) {
-    spi_flash_munmap(handle);
-    mapping = nullptr;
-  }
   if (!partition || schedule.index >= media::count)
     return false;
   const auto &clip = media::clips[schedule.index];
+  spi_flash_mmap_handle_t handle;
+  const void *mapping;
   if (esp_partition_mmap(partition, clip.offset, clip.size, SPI_FLASH_MMAP_DATA, &mapping,
                          &handle) != ESP_OK)
     return false;
   const auto *data = static_cast<const uint8_t *>(mapping);
-  if (esp_rom_crc32_le(0, data, clip.size) != clip.crc)
-    return false;
-  return player.open(data, clip.size);
+  // Player::open copies the clip, so the mapping is only needed during loading.
+  bool loaded = esp_rom_crc32_le(0, data, clip.size) == clip.crc && player.open(data, clip.size);
+  spi_flash_munmap(handle);
+  return loaded;
 }
 
 static void tick(uint32_t now) {

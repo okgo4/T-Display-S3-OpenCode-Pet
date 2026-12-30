@@ -58,8 +58,8 @@ void render(Color *frame, Mood mood, Link link, Color base) {
   std::fill_n(frame, panelPixels, base);
   star(frame, 134, 23);
   star(frame, 30, 147);
-  text(frame, brandLabel, 79, 33, rgb(0xdbe2ff));
-  text(frame, *caption.label, 79, 69, caption.accent);
+  text(frame, brandLabel, 80, 34, rgb(0xdbe2ff));
+  text(frame, *caption.label, 80, 73, caption.accent);
   box(frame, 79 - sub.w / 2 - 9, 121, 6, 6, link < LinuxPC ? rgb(0x858eae) : caption.accent);
   text(frame, sub, 85, 124 - sub.h / 2, rgb(0xc5ceee));
 }

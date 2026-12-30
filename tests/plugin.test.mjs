@@ -142,6 +142,16 @@ test("direct USB waits for READY, arbitrates ownership, and reconnects after los
   await advance(8700)
   assert.equal(opens, 3)
   assert.equal(writes.at(-1), "WHALE/1 approval " + platform + "\n")
+  // A steady state sends one heartbeat per interval, never screen data or clip IDs.
+  const before = writes.length
+  await advance(4500)
+  assert.equal(writes.length - before, 3)
+  for (const line of writes) {
+    assert.ok(
+      line === "WHALE/1 thinking " + platform + "\n" ||
+        line === "WHALE/1 approval " + platform + "\n",
+    )
+  }
   await dispose(second)
   assert.equal(connected, 0)
   assert.deepEqual(fs.readdirSync(runtimeDir), [])
