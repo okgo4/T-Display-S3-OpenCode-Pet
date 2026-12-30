@@ -1,0 +1,9 @@
+* text=auto eol=lf
+*.cmd text eol=crlf
+*.webm binary
+*.gif binary
+*.bin binary
+src/labels.h linguist-generated=true
+src/clips.h linguist-generated=true
+src/media.S linguist-generated=true
+assets/catalog.json linguist-generated=true

@@ -1,0 +1,22 @@
+# Local environments and generated files
+.pio/
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+*.log
+.env
+.env.*
+
+# Device backups, builds and local release packages
+/backups/
+/firmware/
+/dist/
+*.zip
+
+# Editor and OS metadata
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
